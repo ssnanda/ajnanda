@@ -5226,6 +5226,17 @@ textarea.error {
 }
 .btn-outline:hover { background: var(--gray-200); border-color: var(--gray-400); }
 .error-404-search-label { font-size: 1.25rem; margin-bottom: 1rem; }
+/* Banner above the site-chosen 404 routing page (Theme Settings → 404 page) */
+.error-404-banner {
+    max-width: 800px;
+    margin: 0 auto 2.5rem;
+    padding: 1rem 1.5rem;
+    text-align: center;
+    background: var(--gray-50);
+    border: 1px solid var(--gray-200);
+    border-radius: 1rem;
+}
+.error-404-banner p { margin: 0; font-size: 1.0625rem; color: var(--gray-700, var(--gray-600)); line-height: 1.6; }
 
 /* Author bio on single posts */
 .author-bio {

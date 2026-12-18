@@ -157,24 +157,5 @@ class AJNanda_Search_AI_Settings {
             unset($dependency);
             if ($changed) { update_option('ajcore_public_product_dependencies', $dependencies, false); }
         }
-
-        // Set crawl-ready descriptions only on the identified NC LLC Agents
-        // installation. Other AJNanda sites continue to use their own content.
-        if ('NC LLC Agents Inc' === trim((string) get_bloginfo('name'))) {
-            $descriptions = array(
-                'about' => 'Learn about NC LLC Agents Inc, a Charlotte-based company providing registered agent, LLC formation, and virtual office services statewide.',
-                'service' => 'Compare North Carolina registered agent, LLC formation, and virtual office services with clear pricing and practical address-use guidance.',
-                'email-us' => 'Email NC LLC Agents Inc with questions about registered agent, LLC formation, virtual office, or mail-handling services in North Carolina.',
-                'guide-me' => 'Answer a few questions to identify the North Carolina registered agent, LLC formation, or virtual office service that fits your needs.',
-            );
-            $front_id = (int) get_option('page_on_front');
-            if ($front_id) { update_post_meta($front_id, '_ajnanda_seo_description', 'NC LLC Agents Inc provides North Carolina registered agent, LLC formation, and virtual office services with clear pricing and responsive support.'); }
-            $posts_id = (int) get_option('page_for_posts');
-            if ($posts_id) { update_post_meta($posts_id, '_ajnanda_seo_description', 'Explore practical North Carolina business guides covering LLC formation, registered agents, compliance, legal mail, taxes, and reporting.'); }
-            foreach ($descriptions as $slug => $description) {
-                $page = get_page_by_path($slug, OBJECT, 'page');
-                if ($page) { update_post_meta($page->ID, '_ajnanda_seo_description', $description); }
-            }
-        }
     }
 }
