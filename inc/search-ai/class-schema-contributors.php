@@ -29,8 +29,8 @@ class AJNanda_Search_AI_Schema_Contributors {
         if (empty($block['attrs']['enableSchema'])) { return array(); }
         $questions = array();
         foreach (self::descendants($block, 'core/details') as $detail) {
-            $question = AJNanda_Search_AI_Schema_Validator::text($detail['attrs']['summary'] ?? '');
-            $answer = AJNanda_Search_AI_Schema_Validator::block_text($detail);
+            $question = self::details_summary($detail);
+            $answer = self::details_answer($detail);
             if (AJNanda_Search_AI_Schema_Validator::is_placeholder($question) || AJNanda_Search_AI_Schema_Validator::is_placeholder($answer)) { continue; }
             $key = strtolower($question);
             if (isset($questions[$key])) { continue; }
@@ -91,14 +91,32 @@ class AJNanda_Search_AI_Schema_Contributors {
         foreach ($entries as $entry) {
             if ('core/details' !== ($entry['block']['blockName'] ?? '') || in_array('ajnanda/faq', $entry['ancestors'] ?? array(), true)) { continue; }
             $detail = $entry['block'];
-            $question = AJNanda_Search_AI_Schema_Validator::text($detail['attrs']['summary'] ?? '');
-            $answer = AJNanda_Search_AI_Schema_Validator::block_text($detail);
+            $question = self::details_summary($detail);
+            $answer = self::details_answer($detail);
             if (AJNanda_Search_AI_Schema_Validator::is_placeholder($question) || AJNanda_Search_AI_Schema_Validator::is_placeholder($answer) || '?' !== substr($question, -1)) { continue; }
             $questions[strtolower($question)] = array('@type' => 'Question', 'name' => $question, 'acceptedAnswer' => array('@type' => 'Answer', 'text' => $answer));
         }
         if (! $questions) { return array(); }
         $id = $context->next_id('faq');
         return array('nodes' => array(array('@type' => 'FAQPage', '@id' => $id, 'url' => $context->url . '#' . wp_parse_url($id, PHP_URL_FRAGMENT), 'isPartOf' => array('@id' => $context->webpage_id), 'mainEntity' => array_values($questions))), 'relationships' => array(array($context->webpage_id, 'hasPart', $id)));
+    }
+
+    /** Details summary: block attr in newer editors, <summary> in innerHTML in older content. */
+    private static function details_summary($detail) {
+        $summary = AJNanda_Search_AI_Schema_Validator::text($detail['attrs']['summary'] ?? '');
+        if ('' === $summary && preg_match('/<summary[^>]*>(.*?)<\/summary>/is', (string) ($detail['innerHTML'] ?? ''), $m)) {
+            $summary = AJNanda_Search_AI_Schema_Validator::text($m[1]);
+        }
+        return $summary;
+    }
+
+    /** Details answer text, excluding the summary itself. */
+    private static function details_answer($detail) {
+        if (! empty($detail['innerBlocks'])) {
+            return AJNanda_Search_AI_Schema_Validator::block_text($detail);
+        }
+        $html = preg_replace('/<summary[^>]*>.*?<\/summary>/is', '', (string) ($detail['innerHTML'] ?? ''));
+        return AJNanda_Search_AI_Schema_Validator::text($html);
     }
 
     private static function descendants($block, $name) {

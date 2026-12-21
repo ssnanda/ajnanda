@@ -20,6 +20,8 @@ class AJNanda_Search_AI_Schema_Graph {
         $default_areas=AJNanda_Search_AI_Service_Area_Registry::defaults();
         $nodes = array_merge(array(self::identity_node($context->identity_id), self::website_node($context), self::webpage_node($context)), AJNanda_Search_AI_Service_Area_Registry::schema_nodes($default_areas));
         if ($is_article) { $nodes[] = self::article_node($subject_id, $context); }
+        $breadcrumb = self::breadcrumb_node($subject_id, $context);
+        if ($breadcrumb) { $nodes[] = $breadcrumb; }
 
         $contributions = array('nodes' => array(), 'relationships' => array(), 'explicit_faq' => false);
         if ($subject_id && $is_singular && ! $is_article) {
@@ -55,7 +57,26 @@ class AJNanda_Search_AI_Schema_Graph {
         $node = array('@type' => 'WebPage', '@id' => $context->webpage_id, 'url' => $context->url, 'name' => $context->title, 'isPartOf' => array('@id' => $context->website_id), 'about' => array('@id' => $context->identity_id));
         if ($context->is_article) { $node['mainEntity'] = array('@id' => $context->primary_id); }
         if ($context->description) { $node['description'] = $context->description; }
+        if ($context->post_id && ! is_front_page()) { $node['breadcrumb'] = array('@id' => trailingslashit($context->url) . '#breadcrumb'); }
         return $node;
+    }
+
+    /** BreadcrumbList from the page hierarchy; articles sit under Home. Generic, no site paths. */
+    private static function breadcrumb_node($subject_id, $context) {
+        if (! $subject_id || is_front_page()) { return null; }
+        $items = array(array('name' => __('Home', 'ajnanda'), 'url' => home_url('/')));
+        $ancestors = array_reverse(get_post_ancestors($subject_id));
+        foreach ($ancestors as $ancestor_id) {
+            if ('publish' === get_post_status($ancestor_id)) {
+                $items[] = array('name' => html_entity_decode(get_the_title($ancestor_id), ENT_QUOTES | ENT_HTML5, get_bloginfo('charset') ?: 'UTF-8'), 'url' => get_permalink($ancestor_id));
+            }
+        }
+        $items[] = array('name' => $context->title, 'url' => $context->url);
+        $list = array();
+        foreach ($items as $i => $item) {
+            $list[] = array('@type' => 'ListItem', 'position' => $i + 1, 'name' => $item['name'], 'item' => $item['url']);
+        }
+        return array('@type' => 'BreadcrumbList', '@id' => trailingslashit($context->url) . '#breadcrumb', 'itemListElement' => $list);
     }
 
     private static function article_node($post_id, $context) {
@@ -107,6 +128,17 @@ class AJNanda_Search_AI_Schema_Graph {
         if ($profile['identity_urls']) { $node['sameAs'] = array_values($profile['identity_urls']); }
         $areas=AJNanda_Search_AI_Service_Area_Registry::defaults();
         if ($areas) { $node['areaServed'] = AJNanda_Search_AI_Service_Area_Registry::schema_values($areas); }
+        if (! empty($profile['opening_hours'])) { $node['openingHours'] = array_values($profile['opening_hours']); }
+        if (! empty($profile['price_range'])) { $node['priceRange'] = $profile['price_range']; }
+        if (is_numeric($profile['geo_latitude'] ?? '') && is_numeric($profile['geo_longitude'] ?? '')) {
+            $node['geo'] = array('@type' => 'GeoCoordinates', 'latitude' => (float) $profile['geo_latitude'], 'longitude' => (float) $profile['geo_longitude']);
+        }
+        /**
+         * Offer catalog for the identity node (e.g. a shop plugin's services with prices).
+         * Return an OfferCatalog array, or empty to omit. Empty setting = nothing emitted.
+         */
+        $catalog = apply_filters('ajnanda_search_ai_offer_catalog', array(), $profile);
+        if (is_array($catalog) && ! empty($catalog)) { $node['hasOfferCatalog'] = $catalog; }
         if ('physical' === $profile['location_mode'] && array_filter($profile['address'])) {
             $node['address'] = array_filter(array('@type' => 'PostalAddress', 'streetAddress' => $profile['address']['street'], 'addressLocality' => $profile['address']['city'], 'addressRegion' => $profile['address']['state'], 'postalCode' => $profile['address']['postal'], 'addressCountry' => $profile['address']['country']));
         }

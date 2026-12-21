@@ -538,6 +538,28 @@ function ajnanda_seo_archive_robots($robots) {
     return $robots;
 }
 
+/**
+ * Old-slug redirect for pages. WordPress core's wp_old_slug_redirect() only handles
+ * the post "name" query var, so a renamed page (e.g. /email-us/ -> /contact-us/)
+ * 404s despite its _wp_old_slug meta. Look the slug up generically here.
+ */
+add_action('template_redirect', 'ajnanda_seo_old_slug_redirect');
+function ajnanda_seo_old_slug_redirect() {
+    if (! is_404()) { return; }
+    $path = trim((string) wp_parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH), '/'); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+    if ('' === $path || false !== strpos($path, '/')) { return; }
+    global $wpdb;
+    $post_id = (int) $wpdb->get_var($wpdb->prepare(
+        "SELECT p.ID FROM {$wpdb->posts} p JOIN {$wpdb->postmeta} m ON m.post_id = p.ID
+         WHERE m.meta_key = '_wp_old_slug' AND m.meta_value = %s AND p.post_status = 'publish' LIMIT 1",
+        $path
+    ));
+    if ($post_id) {
+        wp_safe_redirect(get_permalink($post_id), 301);
+        exit;
+    }
+}
+
 /** Content supplies the H1 on pages; articles already receive one in single.php. */
 add_filter('the_content', 'ajnanda_seo_normalize_content_headings', 8);
 function ajnanda_seo_normalize_content_headings($content) {
@@ -727,14 +749,14 @@ function ajnanda_seo_render_ai_txt() {
         'Legal: Content is general information and is not legal, tax, or accounting advice.',
         'LLMS-Index: ' . home_url('/llms.txt'),
         'LLMS-Full: ' . home_url('/llms-full.txt'),
-        'Contact: ' . home_url('/email-us/'),
+        'Contact: ' . apply_filters('ajnanda_contact_url', home_url('/contact-us/')),
         '',
     ));
 }
 
 function ajnanda_seo_render_security_txt() {
     return implode("\n", array(
-        'Contact: ' . get_theme_mod('search_ai_security_contact', home_url('/email-us/')),
+        'Contact: ' . get_theme_mod('search_ai_security_contact', apply_filters('ajnanda_contact_url', home_url('/contact-us/'))),
         'Expires: ' . get_theme_mod('search_ai_security_expires', gmdate('Y-m-d\TH:i:s\Z', time() + YEAR_IN_SECONDS)),
         'Preferred-Languages: ' . get_theme_mod('search_ai_security_languages', 'en'),
         'Canonical: ' . get_theme_mod('search_ai_security_canonical', home_url('/.well-known/security.txt')),

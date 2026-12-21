@@ -53,6 +53,10 @@ class AJNanda_Search_AI_Site_Profile {
             'stored_service_areas' => (array) get_theme_mod('search_ai_profile_service_areas', array()),
             'identity_urls'     => (array) get_theme_mod('search_ai_profile_identity_urls', array()),
             'services'          => (array) get_theme_mod('search_ai_profile_services', array()),
+            'opening_hours'     => array_values(array_filter(array_map('trim', (array) get_theme_mod('search_ai_profile_opening_hours', array())), 'strlen')),
+            'geo_latitude'      => self::value('search_ai_profile_geo_latitude', ''),
+            'geo_longitude'     => self::value('search_ai_profile_geo_longitude', ''),
+            'price_range'       => self::value('search_ai_profile_price_range', ''),
         );
 
         $profile['identity_urls'] = array_values(array_filter(array_map('ajnanda_seo_normalize_site_url', $profile['identity_urls'])));

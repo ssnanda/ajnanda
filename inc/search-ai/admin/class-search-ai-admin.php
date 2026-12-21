@@ -198,6 +198,12 @@ class AJNanda_Search_AI_Admin {
         set_theme_mod(AJNanda_Search_AI_Service_Area_Registry::DEFAULT_IDS_MOD,$default_ids);
         set_theme_mod('search_ai_profile_service_areas',AJNanda_Search_AI_Service_Area_Registry::public_names(AJNanda_Search_AI_Service_Area_Registry::select($default_ids)));
         set_theme_mod('search_ai_profile_identity_urls', self::sanitize_url_lines($_POST['search_ai_profile_identity_urls'] ?? ''));
+        set_theme_mod('search_ai_profile_opening_hours', self::sanitize_lines($_POST['search_ai_profile_opening_hours'] ?? ''));
+        foreach (array('search_ai_profile_geo_latitude', 'search_ai_profile_geo_longitude') as $geo_key) {
+            $geo = trim(sanitize_text_field(wp_unslash($_POST[$geo_key] ?? '')));
+            set_theme_mod($geo_key, is_numeric($geo) ? $geo : '');
+        }
+        set_theme_mod('search_ai_profile_price_range', sanitize_text_field(wp_unslash($_POST['search_ai_profile_price_range'] ?? '')));
 
         // Keep legacy consumers supplied until the schema layer moves to Site Profile.
         set_theme_mod('seo_business_phone', get_theme_mod('search_ai_profile_phone', ''));
@@ -290,14 +296,14 @@ class AJNanda_Search_AI_Admin {
             set_theme_mod('search_ai_custom_' . $file . '_content', AJNanda_Search_AI_Discovery_Files::prepare_custom_content($_POST['search_ai_custom_' . $file . '_content'] ?? ''));
         }
 
-        $contact = esc_url_raw(wp_unslash($_POST['search_ai_security_contact'] ?? home_url('/email-us/')), array('https', 'mailto', 'tel'));
+        $contact = esc_url_raw(wp_unslash($_POST['search_ai_security_contact'] ?? apply_filters('ajnanda_contact_url', home_url('/contact-us/'))), array('https', 'mailto', 'tel'));
         $canonical = esc_url_raw(wp_unslash($_POST['search_ai_security_canonical'] ?? home_url('/.well-known/security.txt')));
         $languages = preg_replace('/[^A-Za-z0-9, -]/', '', sanitize_text_field(wp_unslash($_POST['search_ai_security_languages'] ?? 'en')));
         $expires = sanitize_text_field(wp_unslash($_POST['search_ai_security_expires'] ?? ''));
         if (! preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/', $expires) || strtotime($expires) <= time()) {
             $expires = gmdate('Y-m-d\TH:i:s\Z', time() + YEAR_IN_SECONDS);
         }
-        set_theme_mod('search_ai_security_contact', $contact ?: home_url('/email-us/'));
+        set_theme_mod('search_ai_security_contact', $contact ?: apply_filters('ajnanda_contact_url', home_url('/contact-us/')));
         set_theme_mod('search_ai_security_canonical', $canonical ?: home_url('/.well-known/security.txt'));
         set_theme_mod('search_ai_security_languages', $languages ?: 'en');
         set_theme_mod('search_ai_security_expires', $expires);
